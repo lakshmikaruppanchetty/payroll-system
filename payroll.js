@@ -1209,6 +1209,16 @@ window.exportToPDF = function () {
         return;
     }
 
+    // Branch Total Pay (shown below the pay period)
+    const branchTotalPay = curData.reduce((s, c) => s + (parseFloat(c.pay) || 0), 0);
+    doc.setFontSize(11);
+    doc.setFont(undefined, 'bold');
+    const totalPayLabel = (curFilter && curFilter !== "ALL") ? "Employee Total Pay" : "Branch Total Pay";
+    doc.text(`${totalPayLabel}: ${getCurrencySymbol()}${branchTotalPay.toFixed(2)}`, 14, currentY - 4);
+    doc.setFont(undefined, 'normal');
+    doc.setFontSize(10);
+    currentY += 4;
+
     // 1. Generate Main Shift Log Table
     const tableHeaders = [["Date", "Employee", "Branch", "Shift Timings", "Total Hrs", "Rate", "Total Pay"]];
     const tableRows = curData.map(d => [
@@ -1258,6 +1268,31 @@ window.exportToPDF = function () {
         theme: 'grid',
         styles: { fontSize: 9, fontStyle: 'bold', halign: 'left' },
         headStyles: { fillColor: [23, 162, 184] }
+    });
+
+    // 3. Branch Performance Table
+    currentY = doc.lastAutoTable.finalY + 15;
+    const branches = [...new Set(curData.map(e => e.branch))].sort();
+    const branchRows = branches.map(b => {
+        const ent = curData.filter(x => x.branch === b);
+        const h = ent.reduce((s, c) => s + c.total, 0);
+        const p = ent.reduce((s, c) => s + (parseFloat(c.pay) || 0), 0);
+        return [b, decToT(h), `${getCurrencySymbol()}${p.toFixed(2)}`];
+    });
+    const allHrs = curData.reduce((s, c) => s + c.total, 0);
+    branchRows.push(["TOTAL", decToT(allHrs), `${getCurrencySymbol()}${branchTotalPay.toFixed(2)}`]);
+
+    doc.setFontSize(14);
+    doc.text("Branch Performance", 14, currentY);
+    currentY += 5;
+
+    doc.autoTable({
+        startY: currentY,
+        head: [["Branch", "Total Hours", "Total Pay"]],
+        body: branchRows,
+        theme: 'grid',
+        styles: { fontSize: 9, fontStyle: 'bold', halign: 'left' },
+        headStyles: { fillColor: [40, 167, 69] }
     });
 
     doc.save('payroll_report.pdf');
